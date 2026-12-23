@@ -100,119 +100,91 @@ nav button:hover,
 .spot:is(:hover, :focus-visible) span {
   opacity: 1;
 }
-.About {
+.stage {
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+  isolation: isolate;
+}
+.moving,
+.moving * {
+  cursor: grabbing !important;
+}
+nav,
+.return,
+.drive {
+  z-index: 4;
+}
+nav button[aria-pressed="true"] {
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+.stage[data-shot] nav,
+.stage[data-phase="drive"] nav,
+.back,
+.hint,
+.explore {
+  color: #fff5dc;
+  text-shadow:
+    0 1px 5px #271904,
+    0 1px 9px #201915;
+}
+.stage[data-paper="true"] nav,
+.stage[data-paper="true"] .back {
+  color: #142435;
+  text-shadow: none;
+}
+.back {
+  top: clamp(10px, 1.6vh, 26px);
+  bottom: auto;
+}
+.hint,
+.explore span {
+  position: absolute;
+  bottom: 4%;
   left: 50%;
-  top: 16%;
+  transform: translateX(-50%);
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  pointer-events: none;
 }
-.Projects {
+.explore {
+  position: absolute;
+  inset: 16% 25% 15%;
+  font: italic 26px Georgia;
+}
+.explore span {
+  bottom: 0;
+}
+.spot span {
+  position: absolute;
   left: 50%;
-  top: 67%;
-}
-.Resume {
-  left: calc(50% + 30vh);
-  top: 69%;
-  width: 26%;
-}
-body:has(dialog[open]) {
-  overflow: hidden;
-}
-dialog {
-  padding: 0;
-  border: 0;
-  background: #fff0d5;
-  width: min(94vw, 1024px);
-  max-height: 92dvh;
-  color: inherit;
-}
-dialog::backdrop {
-  background: #0b1821bc;
-}
-header {
-  position: sticky;
   top: 0;
-  background: #fff0d5;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 6px 3%;
-  font-size: clamp(13px, 1.3vw, 19px);
+  transform: translate(-50%, -110%);
+  pointer-events: none;
 }
-dialog img {
-  width: 100%;
-  display: block;
-}
-@media (max-aspect-ratio: 4/3) {
-  .stage {
-    background: linear-gradient(#80b3bb, #e9d7b5 55%, #251e1c);
-  }
-  canvas {
-    height: 75vw;
-    top: 50%;
-    transform: translateY(-50%);
-  }
+@media (max-width: 700px) {
   nav {
-    gap: 5vw;
-    right: 5%;
+    gap: 4vw;
   }
-  .About {
-    top: calc(50% - 25vw);
+  nav button,
+  .return,
+  .hint {
+    font-size: 14px;
   }
-  .Projects,
-  .Resume {
-    top: calc(50% + 13vw);
+  .hint {
+    bottom: 10%;
   }
-  .Resume {
-    left: 88%;
-    width: 21%;
+  .explore {
+    inset: 20% 5% 16%;
   }
-  .spot {
-    height: 15vw;
-  }
-  .drive {
-    bottom: 5%;
+  .back {
+    top: auto;
+    bottom: 2%;
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .drive span {
     animation: none;
-  }
-}
-@media (max-aspect-ratio: 4/3) {
-  .stage {
-    background: #f5e5ca;
-    background-image: linear-gradient(
-      127deg,
-      transparent 14%,
-      #8353291c 15%,
-      transparent 19%,
-      transparent 25%,
-      #83532920 26%,
-      transparent 31%
-    );
-  }
-  canvas {
-    box-shadow:
-      0 0 0 7px #fff5df,
-      0 14px 24px #62341050;
-    width: 94%;
-    left: 3%;
-    height: 69vw;
-  }
-  .drive,
-  .return {
-    color: #14222a;
-    text-shadow: none;
-  }
-  .About {
-    top: calc(50% - 24vw);
-  }
-  .Resume {
-    left: 87%;
-  }
-}
-@media (min-aspect-ratio: 4/3) {
-  [data-phase="drive"] nav {
-    color: #fff8df;
-    text-shadow: 0 1px 4px #14222a, 0 0 7px #14222a;
   }
 }

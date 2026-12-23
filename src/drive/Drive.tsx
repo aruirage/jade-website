@@ -1,18 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { render, textures } from "./render";
+import { textures, render } from "./render";
+import { shots, camera, clamp, type Shot } from "./camera";
+import { loadScenes, interior } from "./scenes";
 import "./drive.css";
 
-const previews = {
-  About: new URL("../../Road-Trip/04-About.png", import.meta.url).href,
-  Projects: new URL("../../Road-Trip/03-Projects.png", import.meta.url).href,
-  Resume: new URL(
-    "../../Road-Trip/05-Resume-Contact-Sunset.png",
-    import.meta.url,
-  ).href,
-};
-type Section = keyof typeof previews;
-const sections = Object.keys(previews) as Section[];
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+const sections = Object.keys(shots) as Shot[];
 function go(end: boolean) {
   window.scrollTo({
     top: end ? document.documentElement.scrollHeight : 0,
@@ -21,37 +14,173 @@ function go(end: boolean) {
 }
 export function Drive() {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const dialog = useRef<HTMLDialogElement>(null);
+  const controls = useRef({
+    open: (_s: Shot | null) => {},
+    back: () => {},
+    detail: () => {},
+  });
   const [phase, setPhase] = useState("loading");
-  const [preview, setPreview] = useState<Section>();
+  const [active, setActive] = useState<Shot | null>(null);
+  const [paper, setPaper] = useState(false);
   useEffect(() => {
+    const el = canvas.current!,
+      stage = el.parentElement!,
+      ctx = el.getContext("2d")!;
     let live = true,
-      raf = 0;
-    const el = canvas.current!;
-    const ctx = el.getContext("2d")!;
-    let frames: HTMLCanvasElement[] = [];
-    let position = -1;
+      raf = 0,
+      position = -1,
+      x = 0,
+      y = 0,
+      tx = 0,
+      ty = 0,
+      depth = 0,
+      detail = 0;
+    let current: Shot | null = null,
+      requested: Shot | null = null,
+      expanded = false;
+    let frames: HTMLCanvasElement[] = [],
+      scenes: Awaited<ReturnType<typeof loadScenes>>;
+    let drag: {
+      id: number;
+      x: number;
+      y: number;
+      tx: number;
+      ty: number;
+      scroll: number;
+      inside: boolean;
+    } | null = null;
+    let moved = false;
+    const max = () =>
+      Math.max(1, document.documentElement.scrollHeight - innerHeight);
+    function queue() {
+      if (!raf && live) raf = requestAnimationFrame(draw);
+    }
+    function ease(v: number, t: number, speed: number) {
+      if (reduced.matches || Math.abs(v - t) < 0.0005) return t;
+      queue();
+      return v + (t - v) * speed;
+    }
     function draw() {
       raf = 0;
       if (!frames.length) return;
-      const target = Math.min(
-        1,
-        Math.max(
-          0,
-          scrollY /
-            Math.max(1, document.documentElement.scrollHeight - innerHeight),
-        ),
+      const target = clamp(scrollY / max(), 0, 1);
+      position = position < 0 ? target : ease(position, target, 0.18);
+      x = ease(x, tx, 0.24);
+      y = ease(y, ty, 0.24);
+      detail = ease(detail, expanded ? 1 : 0, 0.13);
+      if (!detail)
+        depth = ease(
+          depth,
+          current && current === requested && position === 1 ? 1 : 0,
+          0.105,
+        );
+      if (depth === 0 && current !== requested) {
+        current = requested;
+        setActive(current);
+        queue();
+      }
+      const inside = position === 1;
+      setPhase(inside ? "end" : position < 0.04 ? "start" : "drive");
+      if (!inside) {
+        render(ctx, frames, position, reduced.matches, x, y);
+        return;
+      }
+      interior(ctx, frames[3], scenes, current, depth, x, y, detail);
+      const { scale, left, top } = camera(
+        el.clientWidth,
+        el.clientHeight,
+        x,
+        y,
+        null,
+        0,
       );
-      position =
-        position < 0 || reduced.matches || Math.abs(target - position) < 0.0003
-          ? target
-          : position + 0.16 * (target - position);
-      render(ctx, frames, position, reduced.matches);
-      setPhase(position < 0.04 ? "start" : position > 0.97 ? "end" : "drive");
-      if (position !== target) queue();
+      for (const name of sections) {
+        const button = stage.querySelector<HTMLElement>("." + name);
+        if (!button) continue;
+        const [cx, cy, w, h] = shots[name];
+        Object.assign(button.style, {
+          left: left + scale * cx + "px",
+          top: top + scale * cy + "px",
+          width: w * scale + "px",
+          height: h * scale + "px",
+        });
+      }
     }
-    function queue() {
-      if (!raf) raf = requestAnimationFrame(draw);
+    function open(name: Shot | null) {
+      requested = name;
+      expanded = false;
+      setPaper(false);
+      tx = ty = 0;
+      if (name) window.scrollTo(0, max());
+      queue();
+    }
+    function back() {
+      if (expanded) {
+        expanded = false;
+        setPaper(false);
+        queue();
+      } else open(null);
+    }
+    controls.current = {
+      open,
+      back,
+      detail: () => {
+        expanded = true;
+        setPaper(true);
+        queue();
+      },
+    };
+    function scroll() {
+      if (scrollY < max() - 1 && requested) open(null);
+      queue();
+    }
+    function key(e: KeyboardEvent) {
+      if (e.key === "Escape") back();
+    }
+    function down(e: PointerEvent) {
+      if (
+        !e.isPrimary ||
+        e.button !== 0 ||
+        (e.target as Element).closest("nav,.return,.drive")
+      )
+        return;
+      moved = false;
+      drag = {
+        id: e.pointerId,
+        x: e.clientX,
+        y: e.clientY,
+        tx,
+        ty,
+        scroll: scrollY,
+        inside: position === 1,
+      };
+    }
+    function move(e: PointerEvent) {
+      if (!drag || drag.id !== e.pointerId) return;
+      const dx = e.clientX - drag.x,
+        dy = e.clientY - drag.y;
+      if (!moved && Math.hypot(dx, dy) < 4) return;
+      if (!moved) {
+        stage.setPointerCapture(e.pointerId);
+        stage.classList.add("moving");
+        moved = true;
+      }
+      tx = clamp(drag.tx - (dx * 3) / el.clientWidth, -1, 1);
+      ty = clamp(drag.ty - (dy * 3) / el.clientHeight, -1, 1);
+      if (!drag.inside && !current)
+        window.scrollTo(0, drag.scroll - (dy * max()) / el.clientHeight);
+      queue();
+    }
+    function up() {
+      drag = null;
+      stage.classList.remove("moving");
+    }
+    function click(e: MouseEvent) {
+      if (moved && e.detail) {
+        e.stopPropagation();
+        e.preventDefault();
+        moved = false;
+      }
     }
     function resize() {
       const dpr = Math.min(devicePixelRatio, 2, 2304 / el.clientWidth);
@@ -61,41 +190,52 @@ export function Drive() {
     }
     const observer = new ResizeObserver(resize);
     observer.observe(el);
-    textures()
-      .then((data) => {
+    Promise.all([textures(), loadScenes()])
+      .then(([f, s]) => {
         if (live) {
-          frames = data;
+          frames = f;
+          scenes = s;
           resize();
         }
       })
       .catch(() => {
         if (live) setPhase("error");
       });
-    window.addEventListener("scroll", queue, { passive: true });
-    reduced.addEventListener("change", queue);
+    const abort = new AbortController(),
+      opts = { signal: abort.signal };
+    window.addEventListener("scroll", scroll, opts);
+    window.addEventListener("keydown", key, opts);
+    stage.addEventListener("pointerdown", down, opts);
+    stage.addEventListener("pointermove", move, opts);
+    window.addEventListener("pointerup", up, opts);
+    window.addEventListener("pointercancel", up, opts);
+    stage.addEventListener("click", click, { ...opts, capture: true });
     return () => {
       live = false;
+      abort.abort();
       observer.disconnect();
       cancelAnimationFrame(raf);
-      window.removeEventListener("scroll", queue);
-      reduced.removeEventListener("change", queue);
     };
   }, []);
-  function open(section: Section) {
-    setPreview(section);
-    dialog.current?.showModal();
-    dialog.current?.scrollTo(0, 0);
-  }
   return (
     <main>
-      <div className="stage" data-phase={phase}>
+      <div
+        className="stage"
+        data-phase={phase}
+        data-shot={active}
+        data-paper={paper}
+      >
         <canvas
           ref={canvas}
-          aria-label="Jade Q — Portfolio. A red coupe drives along the coast toward a bridge."
+          aria-label="Drag to look around the coast road and car"
         />
         <nav>
-          {sections.map((name) => (
-            <button key={name} onClick={() => open(name)}>
+          {sections.slice(0, 3).map((name) => (
+            <button
+              key={name}
+              aria-pressed={name === active}
+              onClick={() => controls.current.open(name)}
+            >
               {name}
               {name === "Resume" ? " ↗" : ""}
             </button>
@@ -106,21 +246,60 @@ export function Drive() {
             Scroll to drive<span>↓</span>
           </button>
         )}
-        {phase === "end" && (
+        {phase === "end" && !active && (
           <>
-            <button className="return" onClick={() => go(false)}>
+            <button
+              className="return"
+              onClick={() => {
+                controls.current.open(null);
+                go(false);
+              }}
+            >
               ← Back to start
             </button>
-            {sections.map((name) => (
+            <div className="hint">↔ Drag to look around</div>
+          </>
+        )}
+        {sections.map((name) => (
+          <button
+            hidden={phase !== "end" || !!active}
+            className={"spot " + name}
+            key={name}
+            aria-label={name}
+            onClick={() => controls.current.open(name)}
+          >
+            <span>{name}</span>
+          </button>
+        ))}
+        {active && (
+          <>
+            <button
+              className="return back"
+              onClick={() => controls.current.back()}
+            >
+              ←{" "}
+              {paper
+                ? active === "Projects"
+                  ? "All projects"
+                  : "Mirror"
+                : "Back to car"}
+            </button>
+            {!paper && (active === "Projects" || active === "About") && (
               <button
-                className={"spot " + name}
-                aria-label={"Preview " + name}
-                key={name}
-                onClick={() => open(name)}
+                className="explore"
+                aria-label={active === "Projects" ? "View case" : "About me"}
+                onClick={() => controls.current.detail()}
               >
-                <span>{name}</span>
+                {active === "About" && <span>About me ↗</span>}
               </button>
-            ))}
+            )}
+            {!paper && (active === "Resume" || active === "Contact") && (
+              <div className="hint">
+                {active === "Resume"
+                  ? "PDF coming soon"
+                  : "Email address pending"}
+              </div>
+            )}
           </>
         )}
         {phase === "error" && (
@@ -129,15 +308,6 @@ export function Drive() {
           </button>
         )}
       </div>
-      <dialog ref={dialog} onClose={() => setPreview(undefined)}>
-        <header>
-          <button onClick={() => dialog.current?.close()}>← Back to car</button>
-          {preview} · Design preview
-        </header>
-        {preview && (
-          <img src={previews[preview]} alt={preview + " storyboard"} />
-        )}
-      </dialog>
     </main>
   );
 }

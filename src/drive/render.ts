@@ -3,7 +3,8 @@ import { timeline } from "./timeline";
 type Context = CanvasRenderingContext2D;
 const cover = new URL("../../Road-Trip/01-Cover-Concept.png", import.meta.url)
   .href;
-const drive = new URL("../../Road-Trip/02-Drive.png", import.meta.url).href;
+const drive = new URL("../../Road-Trip/02-Drive-Approved.png", import.meta.url)
+  .href;
 
 // The storyboard is a temporary texture atlas. Keep the original PNGs intact.
 export async function textures() {
@@ -75,7 +76,7 @@ function tracking(c: Context, frame: HTMLCanvasElement, travel: number) {
       c.globalAlpha = alpha;
       c.drawImage(frame, 124, y, 900, 5, x + 124, y, 900, 5);
       for (let k = 0; k < 124; k += 4) {
-        c.globalAlpha = alpha * k / 124;
+        c.globalAlpha = (alpha * k) / 124;
         c.drawImage(frame, k, y, 4, 5, x + k, y, 4, 5);
       }
     }
@@ -87,6 +88,8 @@ export function render(
   frames: HTMLCanvasElement[],
   progress: number,
   reduced: boolean,
+  x = 0,
+  y = 0,
 ) {
   const t = timeline(progress, reduced);
   const { width: w, height: h } = c.canvas;
@@ -95,17 +98,23 @@ export function render(
     1 + t.launch * 0.24,
     1.14 - 0.12 * t.travel,
     1 + t.approach,
-    1.26 - 0.26 * t.settle,
+    1.26 - 0.195 * t.settle,
   ];
   frames.forEach((frame, i) => {
     if (!opacity[i] || opacity[i + 1] === 1) return;
     const { width, height } = frame;
-    const scale = Math.max(w / (width - 4), h / (height - 6)) * zoom[i];
+    const scale =
+      Math.max(w / (width - 4), h / (height - 6)) *
+      zoom[i] *
+      (i === 3 ? 1 : 1 + 0.09 * Math.hypot(x, y));
     const focusX = [0.11 + 0.7 * t.launch, 0.57, 0.636, 0.5][i];
     const focusY = [0.48, 0.5, 0.66, 0.42][i];
     c.save();
     c.globalAlpha = opacity[i];
-    c.translate((w - width * scale) * focusX, (h - height * scale) * focusY);
+    c.translate(
+      (w - width * scale) * Math.max(0.01, Math.min(0.99, focusX + x * 0.49)),
+      (h - height * scale) * Math.max(0.02, Math.min(0.98, focusY + y * 0.4)),
+    );
     c.scale(scale, scale);
     c.drawImage(frame, 0, 0);
     if (i === 1 && !reduced && opacity[i] === 1) tracking(c, frame, t.travel);
