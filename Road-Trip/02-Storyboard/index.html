@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jade Q · 海岸行车分镜</title>
+<style>
+*{box-sizing:border-box}
+html{background:#101e23;color:#ffe9c6;scroll-snap-type:y proximity}
+body{margin:0;height:700vh;font:15px system-ui;user-select:none}
+main{position:fixed;inset:0;display:grid;grid-template-rows:1fr auto 1fr;touch-action:none;cursor:grab}
+main:active{cursor:grabbing}
+header,footer{width:min(94vw,185vh);margin:auto;display:flex;gap:1em;align-items:center}
+header{align-self:end;margin-bottom:1.5vh}small{letter-spacing:.16em;color:#ebae76}
+output{margin-left:auto;font-variant-numeric:tabular-nums}
+figure{width:min(100vw,calc((100dvh - 150px)*2.19));aspect-ratio:1024/466;margin:auto;position:relative;overflow:hidden}
+img{position:absolute;width:100%;left:0;pointer-events:none}
+footer{margin-top:2vh;flex-wrap:wrap}input{accent-color:#e77548;flex:1;min-width:90px}
+button{cursor:pointer;background:none;border:1px solid #ffe9c655;border-radius:2em;padding:.55em 1em;color:inherit}button:disabled{opacity:.35}
+p{width:100%;margin:0;color:#c2d1cd;font-size:13px}
+@media(max-width:650px){header,footer{gap:.5em}small{font-size:10px}p{line-height:1.8}}
+</style>
+<main>
+<header><small>JADE Q &nbsp; / &nbsp; 02</small><strong></strong><output></output></header>
+<figure>
+<img src="../01-Background/cover.png" alt="停车封面" style="top:-12%">
+<img src="bridges.png" alt="过渡分镜">
+<img src="../02-Drive-Approved.png" alt="行车确认稿">
+</figure>
+<footer><button aria-label="上一镜">←</button><input type="range" min="0" max="6" value="0" aria-label="分镜进度"><button aria-label="下一镜">→</button><button id="play">连看</button>
+<p>上下滚动、拖动画面或按方向键逐镜检查 · 静态分镜</p></footer>
+</main>
+<script>
+const names=['停车','起步','侧面跟拍','绕至车尾','高位跟车','贴近后窗','进入驾驶室']
+const images=[...document.images], slider=document.querySelector('input'), [prev,next,play]=document.querySelectorAll('button')
+let current=0,timer,drag
+function show(n){
+ current=n
+ images.forEach((img,i)=>{
+  img.hidden=i!==(n===0?0:n%2?1:2)
+  if(i && !img.hidden)img.style.top=-(Math.floor((n-1)/2)*512+(i===1?23:44))*100/466+'%'
+ })
+ slider.value=n
+ document.querySelector('strong').textContent=names[n]
+ document.querySelector('output').textContent='0'+(n+1)+' / 07'
+ prev.disabled=n===0
+ next.disabled=n===6
+}
+function stop(){clearInterval(timer);timer=null;play.textContent='连看'}
+function go(n){n=Math.max(0,Math.min(6,n));scrollTo(0,n*innerHeight);show(n)}
+function seek(n){stop();go(n)}
+prev.onclick=()=>seek(current-1)
+next.onclick=()=>seek(current+1)
+slider.oninput=()=>seek(+slider.value)
+play.onclick=()=>{
+ if(timer)return stop()
+ if(current===6)go(0)
+ play.textContent='暂停'
+ timer=setInterval(()=>{go(current+1);if(current===6)stop()},1450)
+}
+onscroll=()=>show(Math.max(0,Math.min(6,Math.round(scrollY/innerHeight))))
+onwheel=stop
+onresize=()=>go(current)
+onkeydown=e=>{
+ const delta={ArrowLeft:-1,ArrowUp:-1,ArrowDown:1,ArrowRight:1,Home:-6,End:6}[e.key]
+ if(delta){e.preventDefault();seek(current+delta)}
+}
+const stage=document.querySelector('main')
+stage.onpointerdown=e=>{
+ if(e.target.closest('footer')||e.button!==0)return
+ stop();stage.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,current]
+}
+stage.onpointermove=e=>{
+ if(!drag)return
+ const dx=drag[0]-e.clientX,dy=drag[1]-e.clientY
+ go(drag[2]+Math.round(Math.abs(dx)>Math.abs(dy)?dx/(innerWidth*.18):dy/(innerHeight*.18)))
+}
+stage.onlostpointercapture=()=>drag=null
+onscroll()
+</script>
+</html>
