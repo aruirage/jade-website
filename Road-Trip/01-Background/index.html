@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jade Q · 封面分层校样</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#13232a;color:#fff0d6;font:15px system-ui}main{width:min(100vw,calc((100dvh - 84px)*1.777));margin:auto}svg{display:block;width:100%;background:repeating-conic-gradient(#aaa 0 25%,#ddd 0 50%) 0/24px 24px}footer{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding:18px 12px}label{cursor:pointer;white-space:nowrap}input{accent-color:#e55a32;vertical-align:middle}button{margin-left:auto;background:none;color:inherit;border:1px solid #ffffff66;border-radius:5px;padding:5px 12px;cursor:pointer}
+</style>
+<main>
+<svg viewBox="0 0 1672 941" xmlns="http://www.w3.org/2000/svg" aria-label="海岸公路封面分层校样">
+<defs>
+<clipPath id="coupe"><path fill-rule="evenodd" clip-rule="evenodd" d="M1672 419Q1390 379 1124 405Q1021 416 984 446L834 570Q720 575 647 590C661 534 587 532 593 593Q486 605 420 622Q353 640 379 722Q337 737 394 765L440 812Q438 881 466 941H1672Z
+M945 555L1025 469Q1180 453 1335 494L1292 561L1188 560L1187 506Q1236 506 1221 477L1142 474Q1127 506 1178 505L1177 557L1132 560L1150 544L1080 535L1016 542Z"/></clipPath>
+<clipPath id="ridge"><path d="M0 0H1672V174L1390 306L1320 347L1180 350L1050 380L996 376L907 402L832 420H0Z"/></clipPath>
+<clipPath id="ink"><path d="M150 153H697V320H307L205 385H150Z"/></clipPath>
+<filter id="signature" color-interpolation-filters="sRGB">
+<feColorMatrix values="0 0 0 0 .055  0 0 0 0 .23  0 0 0 0 .34  -3 -3 0 2.42 0"/>
+</filter>
+<path id="O" fill-rule="evenodd" d="M0 55Q0 -2 57 -2Q114 -2 114 55V232Q114 292 57 292Q0 292 0 232ZM49 55V233Q49 243 57 243T65 233V55Q65 44 57 44T49 55Z"/>
+</defs>
+<image id="coast" width="1672" height="941" href="./coast.png"/>
+<g id="title" clip-path="url(#ridge)">
+<g fill="#fce8c8" transform="translate(119 106) skewX(-5.7)">
+<path fill-rule="evenodd" d="M0 0H62Q116 0 116 55V119Q116 177 58 177H47V291H0ZM47 41V131H54Q65 131 65 118V54Q65 41 54 41Z"/>
+<use href="#O" x="130"/>
+<path transform="translate(264)" fill-rule="evenodd" d="M0 0H65Q115 0 115 54V112Q115 146 89 155Q115 160 115 191V291H65V191Q65 179 48 179V291H0ZM48 40V135Q66 135 66 121V53Q66 40 48 40Z"/>
+<path d="M387 0H496V43H466V291H417V43H387ZM510 0H616V43H559V113H607V159H559V291H510Z"/>
+<use href="#O" x="628"/>
+<path d="M762 0H812V242H861V291H762ZM873 0H922V291H873Z"/>
+<use href="#O" x="940"/>
+</g></g>
+<g id="signatureLayer" clip-path="url(#ink)"><image href="../01-Cover-Concept.png" width="1672" height="941" filter="url(#signature)"/></g>
+<g id="foreground">
+<ellipse cx="986" cy="923" rx="616" ry="93" fill="#172234" opacity=".44"/>
+<image href="./cover.png" width="1672" height="941" clip-path="url(#coupe)"/>
+</g>
+<g id="ui" fill="#101d24" font-family="Arial,sans-serif" font-size="28" text-anchor="end">
+<text x="1270" y="60">About</text><text x="1450" y="60">Projects</text><text x="1630" y="60">Resume ↗</text>
+<text x="836" y="875" text-anchor="middle" fill="#ffefd8" font-size="20" letter-spacing="3">Scroll to drive</text><path d="M836 890v28m-10-10 10 10 10-10" stroke="#ffefd8" stroke-width="2" fill="none"/>
+</g>
+<image id="reference" href="./cover.png" width="1672" height="941" style="display:none"/>
+</svg>
+<footer>
+<label><input type="checkbox" checked data-layer="coast">海岸</label>
+<label><input type="checkbox" checked data-layer="foreground">红车</label>
+<label><input type="checkbox" checked data-layer="title">标题</label>
+<label><input type="checkbox" checked data-layer="signatureLayer">签名</label>
+<label><input type="checkbox" checked data-layer="ui">导航与提示</label>
+<label>车身偏移 <input type="range" min="0" max="130" value="0" id="offset"></label>
+<label><input type="checkbox" data-layer="reference">对照无字图</label>
+<button>复位</button>
+</footer></main>
+<script>
+const layers=document.querySelectorAll('[data-layer]')
+const offset=document.querySelector('#offset')
+function paint(){
+ for(const input of layers)document.getElementById(input.dataset.layer).style.display=input.checked?'':'none'
+ document.getElementById('foreground').setAttribute('transform','translate('+offset.value+' 0)')
+}
+document.addEventListener('input',paint)
+document.querySelector('button').onclick=()=>{for(const input of layers)input.checked=input.defaultChecked;offset.value=0;paint()}
+</script>
+</html>
