@@ -1,4 +1,4 @@
-import { pose } from "./motion";
+import { pose, view } from "./motion";
 import { camera, clamp } from "./camera";
 import proof from "../../Road-Trip/01-Background/index.html?raw";
 const clean = new URL(
@@ -131,16 +131,19 @@ function tracking(c: Context, frame: HTMLCanvasElement, travel: number) {
     c.restore();
   }
   c.restore();
+  // Only the face-on spokes rotate. Leave tires, chrome and caps registered.
   for (const [x, y] of [
-    [300, 349],
+    [299, 349],
     [761, 350],
   ]) {
     c.save();
     c.translate(x, y);
-    c.rotate(-travel * 25);
     c.beginPath();
-    c.arc(0, 0, 44, 0, Math.PI * 2);
-    c.clip();
+    c.arc(0, 0, 24, 0, Math.PI * 2);
+    c.arc(0, 0, 8, 0, Math.PI * 2);
+    c.clip("evenodd");
+    c.rotate(-travel * 30);
+    c.globalAlpha = 0.68;
     c.drawImage(frame, -x, -y);
     c.restore();
   }
@@ -150,25 +153,16 @@ function tracking(c: Context, frame: HTMLCanvasElement, travel: number) {
   for (let x = shift - 1676; x < 1024; x += 900) c.drawImage(band, x, 422);
 }
 
-function rim(
-  c: Context,
-  frame: HTMLCanvasElement,
-  x: number,
-  y: number,
-  rx: number,
-  ry: number,
-  angle: number,
-) {
-  c.save();
-  c.translate(x, y);
-  c.scale(rx, ry);
-  c.beginPath();
-  c.arc(0, 0, 1, 0, 2 * Math.PI);
-  c.clip();
-  c.rotate(angle);
-  c.scale(1 / rx, 1 / ry);
-  c.drawImage(frame, -x, -y);
-  c.restore();
+// Reuse buffers throughout a gesture. Composite each full view before mixing
+// so wheel and rail layers cannot bleed through the incoming car.
+function buffer() {
+  return document.createElement("canvas").getContext("2d")!;
+}
+const incoming = buffer(),
+  soft = buffer();
+function size(g: Context, w: number, h: number) {
+  if (g.canvas.width !== w) g.canvas.width = w;
+  if (g.canvas.height !== h) g.canvas.height = h;
 }
 
 export function render(
@@ -181,10 +175,10 @@ export function render(
 ) {
   const t = pose(progress, reduced);
   const { width: w, height: h } = c.canvas;
-  function paint(shot: number) {
+  function paint(c: Context, shot: number) {
     const frame = frames[[0, 4, 1, 5, 2, 6, 3][shot]];
     const { width, height } = frame;
-    const s = shot === t.shot ? t : pose(shot === 0 ? 0.114999 : 0.115);
+    const s = shot === t.shot ? t : view(progress, shot, reduced);
     const pan = shot === 6 ? 0 : 0.085 * Math.hypot(x, y);
     const z = Math.max(w / (width - 6), h / (height - 6)) * s.zoom * (1 + pan);
     let left = clamp(
@@ -218,54 +212,63 @@ export function render(
       } else c.translate(0, -45 * (1 - s.title));
       c.drawImage(frames[7], 0, 0);
     }
-    if (!reduced) {
-      if (shot === 1) rim(c, frame, 304, 462, 38, 52, -s.travel * 9);
-      if (shot === 2) tracking(c, frame, s.travel);
-      if (shot === 3) {
-        rim(c, frame, 510, 376, 23, 40, -s.travel * 16);
-        rim(c, frame, 305, 316, 10, 25, -s.travel * 16);
-      }
-    }
+    // The oblique wheels already contain painted motion blur. Their ellipses
+    // are not concentric, so rotating a bitmap patch would bend the rim.
+    if (!reduced && shot === 2) tracking(c, frame, s.travel);
     c.restore();
   }
-  if (t.wipe > 0 && t.wipe < 1) {
-    // A passing guardrail support hides the change of driver at the window.
-    const r = w * 0.064,
-      edge = (w + 4 * r) * t.wipe - 2 * r;
-    paint(0);
-    c.save();
-    c.beginPath();
-    c.moveTo(0, 0);
-    c.lineTo(edge + r, 0);
-    c.lineTo(edge - r, h);
-    c.lineTo(0, h);
-    c.clip();
-    paint(1);
-    c.restore();
-    c.save();
-    c.transform(1, 0, (-2 * r) / h, 1, edge + r, 0);
-    const g = c.createLinearGradient(-r, 0, r, 0);
-    for (const [n, color] of [
-      [0, "#42332700"],
-      [0.19, "#45382f"],
-      [0.52, "#473932"],
-      [0.71, "#977351"],
-      [0.8, "#ffda92"],
-      [1, "#ffda9200"],
-    ] as const)
-      g.addColorStop(n, color);
-    c.fillStyle = g;
-    c.fillRect(-r, 0, 2 * r, h);
-    c.restore();
-  } else paint(t.shot);
-  if (t.blur > 0) {
-    // Short shutter trails follow the pan, then converge on the rear window.
-    const dx = w * t.blur * (progress < 0.6 ? 0.038 : 0.023);
-    const dy = progress < 0.6 ? 0 : h * t.blur * 0.023;
-    c.save();
-    c.globalAlpha = 0.34 * t.blur;
-    for (let i = 1; i <= 3; i++)
-      c.drawImage(c.canvas, -dx * i, -dy * i, w + 2 * dx * i, h + 2 * dy * i);
-    c.restore();
+  paint(c, t.from);
+  if (t.from === t.to) return;
+  size(incoming, w, h);
+  paint(incoming, t.to);
+  if (t.to === 1) {
+    // Sweep across the door rather than duplicating the front wheel.
+    const edge = (1.34 * t.mix - 0.17) * w;
+    const mask = incoming.createLinearGradient(
+      edge - 0.04 * w,
+      0,
+      edge + 0.04 * w,
+      0,
+    );
+    mask.addColorStop(0, "black");
+    mask.addColorStop(1, "transparent");
+    incoming.save();
+    incoming.globalCompositeOperation = "destination-in";
+    incoming.fillStyle = mask;
+    incoming.fillRect(0, 0, w, h);
+    incoming.restore();
+    c.drawImage(incoming.canvas, 0, 0);
+    // Out-of-focus roadside post covers the seam between the two rooflines.
+    const post = c.createLinearGradient(edge - 0.13 * w, 0, edge + 0.13 * w, 0);
+    post.addColorStop(0, "#372e2300");
+    post.addColorStop(0.38, "#463626f8");
+    post.addColorStop(0.54, "#76543cff");
+    post.addColorStop(0.67, "#ffc16cd0");
+    post.addColorStop(1, "#ffdb9000");
+    c.fillStyle = post;
+    c.fillRect(edge - 0.13 * w, 0, 0.26 * w, h);
+    return;
   }
+  c.save();
+  const mix = t.mix * t.mix * (3 - 2 * t.mix);
+  c.globalAlpha = mix;
+  c.drawImage(incoming.canvas, 0, 0);
+  c.restore();
+
+  // Blur a padded, reduced copy to avoid hard pixels and dark edges.
+  const across = t.to <= 4;
+  const sw = Math.ceil(w / (across ? 6 : 3)),
+    sh = Math.ceil(h / 3);
+  const radius = 0.7 + Math.min(w, h) * 0.003;
+  const pad = Math.ceil(radius * 3);
+  size(soft, sw + 2 * pad, sh + 2 * pad);
+  soft.clearRect(0, 0, soft.canvas.width, soft.canvas.height);
+  soft.save();
+  soft.filter = "blur(" + radius + "px)";
+  soft.drawImage(c.canvas, 0, 0, sw + 2 * pad, sh + 2 * pad);
+  soft.restore();
+  c.save();
+  c.globalAlpha = Math.min(1, t.blur ** 2 * 1.15);
+  c.drawImage(soft.canvas, pad, pad, sw, sh, 0, 0, w, h);
+  c.restore();
 }

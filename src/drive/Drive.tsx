@@ -3,6 +3,7 @@ import { textures, render } from "./render";
 import { shots, camera, clamp, type Shot } from "./camera";
 import { loadScenes, interior } from "./scenes";
 import "./drive.css";
+import { followScroll } from "./motion";
 
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const sections = Object.keys(shots) as Shot[];
@@ -60,11 +61,17 @@ export function Drive() {
       queue();
       return v + (t - v) * speed;
     }
-    function draw() {
+    let lastDraw = 0;
+    function draw(now: number) {
       raf = 0;
       if (!frames.length) return;
       const target = clamp(scrollY / max(), 0, 1);
-      position = position < 0 ? target : ease(position, target, 0.18);
+      position =
+        position < 0 || reduced.matches
+          ? target
+          : followScroll(position, target, now - lastDraw);
+      lastDraw = now;
+      if (position !== target) queue();
       x = ease(x, tx, 0.24);
       y = ease(y, ty, 0.24);
       detail = ease(detail, expanded ? 1 : 0, 0.13);
