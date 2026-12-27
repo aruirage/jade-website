@@ -3,6 +3,7 @@ import { textures, render } from "./render";
 import { shots, camera, clamp, type Shot } from "./camera";
 import { loadScenes, interior } from "./scenes";
 import "./drive.css";
+import { placeRadio, Radio } from "./Radio";
 import { followScroll } from "./motion";
 
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -101,6 +102,7 @@ export function Drive() {
         null,
         0,
       );
+      placeRadio(stage, left, top, scale);
       for (const name of sections) {
         const button = stage.querySelector<HTMLElement>("." + name);
         if (!button) continue;
@@ -236,6 +238,7 @@ export function Drive() {
           ref={canvas}
           aria-label="Drag to look around the coast road and car"
         />
+        <Radio inside={phase === "end" && !active} />
         <nav>
           {sections.slice(0, 3).map((name) => (
             <button

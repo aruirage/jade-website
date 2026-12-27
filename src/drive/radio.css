@@ -1,0 +1,127 @@
+.radio-dial {
+  position: absolute;
+  left: var(--dial-x);
+  top: var(--dial-y);
+  width: var(--dial-size);
+  aspect-ratio: 196/56;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border-radius: 8px;
+  container-type: inline-size;
+  color: #ffe2aa;
+}
+.radio-dial::after {
+  content: "";
+  position: absolute;
+  inset: 50% 0 auto;
+  height: max(44px, 100%);
+  transform: translateY(-50%);
+}
+.radio-glass {
+  position: absolute;
+  inset: 15% 25% 42% 26%;
+  border-radius: 3px;
+  background: linear-gradient(#271809da, #38200edb);
+  box-shadow: inset 0 1px 4px #130f09;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  transition:
+    box-shadow 0.45s,
+    color 0.45s;
+}
+.radio-glass b {
+  font: 600 5.6cqw/1 monospace;
+  letter-spacing: 0.09em;
+  text-shadow: 0 0 5px #ff9c37;
+  white-space: nowrap;
+}
+.radio-glass i {
+  position: absolute;
+  left: 5%;
+  top: 8%;
+  height: 84%;
+  width: 2%;
+  background: #ffb739;
+  box-shadow: 0 0 6px #ff9500;
+  transition: left 0.65s cubic-bezier(0.23, 0.8, 0.28, 1);
+}
+.radio-knob {
+  position: absolute;
+  left: 11.7%;
+  top: 25%;
+  height: 24%;
+  width: 1.1%;
+  border-radius: 1px;
+  background: #ffe6af;
+  transform-origin: 50% 100%;
+  transform: rotate(-60deg);
+  transition: transform 0.4s;
+}
+.radio-dial:is(:hover, :focus-visible, [aria-pressed="true"]) .radio-glass {
+  box-shadow:
+    inset 0 0 10px #ff920477,
+    0 0 12px #ff982577;
+  color: #fff3b2;
+}
+.radio-dial[aria-pressed="true"] .radio-knob {
+  transform: rotate(64deg);
+  box-shadow: 0 0 6px #ffa62c;
+}
+.radio-dial[aria-pressed="true"] i {
+  left: 88%;
+}
+.radio-label {
+  position: absolute;
+  right: 104%;
+  top: 50%;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.2s;
+  font:
+    italic 17px Georgia,
+    serif;
+  text-shadow: 0 1px 4px #261806;
+}
+.radio-dial:is(:hover, :focus-visible) .radio-label {
+  opacity: 1;
+}
+.radio-mini {
+  position: absolute;
+  bottom: 3%;
+  right: 3%;
+  z-index: 6;
+  background: #211910e8;
+  color: #ffdfa5;
+  padding: 12px 16px;
+  border: 1px solid #f0c18477;
+  border-radius: 23px;
+  font: 600 13px monospace;
+  letter-spacing: 0.04em;
+}
+.radio-mini span {
+  color: #ffb146;
+}
+.stage:not([data-radio-away]) .radio-mini[data-inside="true"],
+.stage[data-radio-away] .radio-dial {
+  display: none;
+}
+.stage:is([data-phase="car"], [data-phase="end"]) .hint {
+  bottom: 1.4%;
+  font-size: 13px;
+}
+@media (max-width: 700px) {
+  .radio-label {
+    display: none;
+  }
+  .radio-mini {
+    bottom: 7%;
+    right: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .radio-dial * {
+    transition: none;
+  }
+}
